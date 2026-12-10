@@ -62,13 +62,19 @@ class AppSnackbarItemData {
     this.customColor,
     this.pauseOnHover = true,
   }) : _remainingDuration = duration {
-    _startTimer(_remainingDuration);
+    // A non-positive duration means the snackbar never auto-dismisses.
+    if (_autoDismiss) _startTimer(_remainingDuration);
   }
+
+  bool get _autoDismiss => duration > Duration.zero;
 
   bool get isPaused => _isPaused;
 
+  /// Starts the dismiss timer. A zero [dur] still fires asynchronously, so a
+  /// resume never removes the item synchronously (e.g. while the widget tree
+  /// is being unmounted).
   void _startTimer(Duration dur) {
-    if (dur <= Duration.zero || _isCancelled) return;
+    if (dur < Duration.zero || _isCancelled) return;
     _lastResumedAt = DateTime.now();
     _timer = Timer(dur, () {
       if (_isCancelled) return;
@@ -79,7 +85,7 @@ class AppSnackbarItemData {
 
   /// Pauses the auto-dismiss timer (e.g. when cursor hovers over the snackbar).
   void pauseTimer() {
-    if (!pauseOnHover || _isPaused || _isCancelled) return;
+    if (!pauseOnHover || !_autoDismiss || _isPaused || _isCancelled) return;
     _isPaused = true;
     if (_timer != null && _timer!.isActive) {
       _timer!.cancel();
@@ -95,14 +101,11 @@ class AppSnackbarItemData {
 
   /// Resumes the auto-dismiss timer with the remaining duration.
   void resumeTimer() {
-    if (!pauseOnHover || !_isPaused || _isCancelled) return;
+    if (!pauseOnHover || !_autoDismiss || !_isPaused || _isCancelled) return;
     _isPaused = false;
-    if (_remainingDuration > Duration.zero) {
-      _startTimer(_remainingDuration);
-    } else {
-      cancelTimer();
-      onDurationEnd();
-    }
+    _startTimer(
+      _remainingDuration > Duration.zero ? _remainingDuration : Duration.zero,
+    );
   }
 
   /// Cancels the timer completely and prevents further invocation.

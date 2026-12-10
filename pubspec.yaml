@@ -1,6 +1,6 @@
 name: app_snackbar
 description: A modern, responsive multi-stack custom snackbar & toast notification package for Flutter Desktop and Mobile.
-version: 0.0.1
+version: 0.0.2
 homepage: https://github.com/AhmadTomi/app_snackbar
 repository: https://github.com/AhmadTomi/app_snackbar
 issue_tracker: https://github.com/AhmadTomi/app_snackbar/issues

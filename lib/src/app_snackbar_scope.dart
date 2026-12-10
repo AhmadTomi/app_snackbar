@@ -87,16 +87,19 @@ class _AppSnackbarScopeState extends State<AppSnackbarScope> {
     AppSnackbarController controller,
   ) {
     return SizeTransition(
+      key: ValueKey<String>(item.id),
       sizeFactor: animation,
       alignment: Alignment.bottomCenter,
       child: FadeTransition(
         opacity: animation,
-        child: AppSnackbarItem(
-          item: item,
-          theme: theme,
-          onClose: () => controller.remove(item.id),
-          onHoverEnter: () => controller.pauseTimer(item.id),
-          onHoverExit: () => controller.resumeTimer(item.id),
+        child: _HoverPauseRegion(
+          controller: controller,
+          itemId: item.id,
+          child: AppSnackbarItem(
+            item: item,
+            theme: theme,
+            onClose: () => controller.remove(item.id),
+          ),
         ),
       ),
     );
@@ -170,6 +173,85 @@ class _AppSnackbarScopeState extends State<AppSnackbarScope> {
           ),
         ],
       ),
+    );
+  }
+}
+
+/// Pauses the auto-dismiss timer of [itemId] while the mouse is over [child].
+///
+/// The pause is owned by this state, so it is always released for the same
+/// item that was paused: when the pointer leaves, when the slot is rebuilt for
+/// a different item (list items shift during bursts), or when the region is
+/// disposed while still hovered (Flutter does not call `onExit` on unmount).
+class _HoverPauseRegion extends StatefulWidget {
+  final AppSnackbarController controller;
+  final String itemId;
+  final Widget child;
+
+  const _HoverPauseRegion({
+    required this.controller,
+    required this.itemId,
+    required this.child,
+  });
+
+  @override
+  State<_HoverPauseRegion> createState() => _HoverPauseRegionState();
+}
+
+class _HoverPauseRegionState extends State<_HoverPauseRegion> {
+  bool _isHovered = false;
+
+  /// The item currently paused by this region, if any.
+  String? _pausedId;
+  AppSnackbarController? _pausedController;
+
+  void _pause() {
+    if (_pausedId == widget.itemId &&
+        identical(_pausedController, widget.controller)) {
+      return;
+    }
+    _release();
+    widget.controller.pauseTimer(widget.itemId);
+    _pausedId = widget.itemId;
+    _pausedController = widget.controller;
+  }
+
+  void _release() {
+    final id = _pausedId;
+    final controller = _pausedController;
+    _pausedId = null;
+    _pausedController = null;
+    if (id != null && controller != null) controller.resumeTimer(id);
+  }
+
+  @override
+  void didUpdateWidget(covariant _HoverPauseRegion oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (_isHovered &&
+        (oldWidget.itemId != widget.itemId ||
+            !identical(oldWidget.controller, widget.controller))) {
+      _pause();
+    }
+  }
+
+  @override
+  void dispose() {
+    _release();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return MouseRegion(
+      onEnter: (_) {
+        _isHovered = true;
+        _pause();
+      },
+      onExit: (_) {
+        _isHovered = false;
+        _release();
+      },
+      child: widget.child,
     );
   }
 }
